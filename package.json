@@ -1,7 +1,7 @@
 {
   "name": "ego-wall",
   "version": "1.0.0",
-  "description": "Self-hosted, zero-dependency AI Browser Screen Wall, REST API, MCP Server & Human-in-the-Loop console for ego(lite).",
+  "description": "Let Linux servers & AI agents remotely control ego(lite) on macOS/Windows over SSH — with a live multi-screen wall, REST API, MCP Server & Human-in-the-Loop console.",
   "type": "module",
   "license": "MIT",
   "repository": {

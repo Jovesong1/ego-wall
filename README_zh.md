@@ -1,73 +1,133 @@
 # ego-wall
 
-**面向 [`ego(lite)`](https://github.com/citrolabs/ego-lite) 的自托管、零依赖 AI 浏览器屏幕墙、REST API、MCP Server 与人工接管（HITL）控制台。**
+**让 Linux 服务器 / Linux 下的 AI Agent 远程调用其他电脑（macOS / Windows）上的 [`ego(lite)`](https://github.com/citrolabs/ego-lite) 浏览器——自带低延迟多路屏幕墙、REST API、MCP Server 与人工接管（HITL）控制台。**
 
 [English](./README.md)
 
 ---
 
-## 核心特性
+## 为什么做 `ego-wall`？
 
-- **超低延迟多路屏幕墙**：全双工裸二进制 WebSocket（`Worker ⇄ 服务端 ⇄ 浏览器 <canvas>`）+ `createImageBitmap` 零堆积渲染，单屏实测 **18～25 FPS**，无 HTTP 轮询与 Base64 抖动。
-- **每张卡片原生多标签**：直接在屏幕墙卡片或聚焦视图中切换标签页、点 `+` 新建、点 `×` 关闭，自动纳管页面内 `target="_blank"` 新开标签。
-- **毫秒级远程接管**：点击、滚轮、键盘输入与快捷键（`Cmd/Ctrl + C/V/A`）直走原始 CDP（`Input.dispatchMouseEvent` / `Input.insertText`），支持前进/后退/刷新与一键截图。
-- **人工接管闭环（Human-in-the-Loop）**：AI 遇到扫码登录、2FA、支付确认或验证码时调用 `POST /api/v1/spaces/:id/handoff`（或 MCP 工具 `ego_handoff_to_human`），屏幕墙对应卡片立即高亮并弹桌面通知；人工操作完点击「交回给 AI」，AI 自动恢复执行。
-- **AI 原生即插即用**：内置 **REST API v1**、**OpenAPI 3.1**（`/api/v1/openapi.json`）、**零依赖 stdio MCP Server**（`ego-wall mcp`）以及 Agent **`SKILL.md`**。
-- **零外部依赖**：纯 Node.js（`>=22`），无 `npm install`，极简浅色/深色双主题，自带沉浸式全屏墙（按 `F`）。
+[`ego(lite)`](https://github.com/citrolabs/ego-lite) 是一款专为 AI Agent 打造的浏览器，能让 AI 在隔离的 **TaskSpace** 中直接复用你真实的登录态（Cookie、会话、插件）。但在实际使用中存在一个核心痛点：
+
+1. **`ego(lite)` 目前是 macOS / Windows 桌面端程序**，且出于安全设计仅通过本机 IPC 通信，不开放远程调试端口；
+2. **大量 AI 编程助手与自动化服务跑在 Linux 上**（Debian/Ubuntu 开发机、家庭实验室、VPS、Docker 容器），无法直接本地运行 `ego(lite)`。
+
+**`ego-wall` 通过 SSH 透明桥接 + 局域网/组网二进制 WebSocket，让你的 Linux 主机和 Linux AI Agent 可以直接、低延迟地操控另一台 Mac 或 Windows 电脑上的 `ego(lite)`**，同时提供一个极简 Web 屏幕墙，让你在任意设备的浏览器里实时围观多路 AI 画面，遇到登录/验证码时随时接管再交回给 AI。
+
+> 当然，如果你在 Mac / Windows 本机运行，也完全支持单机本地直连模式。
 
 ---
 
-## 系统架构
+## 系统架构（Linux 主机 ⇄ 远程 Mac / Windows `ego(lite)`）
 
 ```mermaid
 flowchart LR
-  AI["AI Agent / MCP 客户端 / 自动化脚本"] -->|REST API v1 / MCP| S["ego-wall 服务端 (Node.js)"]
-  U["人类浏览器 (屏幕墙控制台)"] <-->|二进制 WS + 远程控制| S
-  S <-->|全双工二进制 WS| W["常驻 ego-browser Worker"]
-  W <-->|本地 IPC / CDP| E["ego(lite) 桌面浏览器"]
+  subgraph Linux["Linux 主机 / AI Agent 服务器"]
+    AI["AI Agent（Antigravity / Claude Code / Codex / MCP / 脚本）"]
+    S["ego-wall 服务端（纯 Node.js · 零依赖）"]
+    SSH["SSH 转发脚本（/usr/local/bin/ego-browser）"]
+    AI -->|"REST API v1 / MCP"| S
+    S -->|"通过 SSH 拉起常驻 Worker"| SSH
+  end
+
+  subgraph Desktop["另一台电脑（macOS / Windows）"]
+    W["常驻 ego-browser Worker"]
+    E["ego(lite) 桌面浏览器（真实登录态）"]
+    SSH -.->|"SSH ControlMaster 免密通道"| W
+    W <-->|"全双工二进制 WS（局域网 / Tailscale）"| S
+    W <-->|"本地 IPC / CDP"| E
+  end
+
+  U["任意浏览器（实时屏幕墙控制台）"] <-->|"二进制 WS + 远程接管"| S
 ```
 
 ---
 
-## 快速开始
+## 核心特性
 
-### 环境要求
-- 已安装并运行 [ego(lite)](https://github.com/citrolabs/ego-lite)（终端可执行 `ego-browser skill`）
-- Node.js `>= 22`
+- **Linux 远程调用 Mac / Windows 上的 `ego(lite)`**：Linux 上的 AI Agent 无缝复用另一台桌面电脑的真实浏览器登录态，无需在桌面端暴露不安全的 Chromium 调试端口。
+- **超低延迟多路屏幕墙**：全双工裸二进制 WebSocket + `<canvas>`（`createImageBitmap`）零堆积渲染，单屏实测 **18～25 FPS**，无 HTTP 轮询与 Base64 抖动。
+- **每张卡片原生多标签**：直接在屏幕墙卡片或聚焦视图中切换标签页、点 `+` 新建、点 `×` 关闭，自动纳管页面内 `target="_blank"` 新开标签。
+- **毫秒级远程接管**：点击、滚轮、键盘输入、浏览器后退/前进/刷新与快捷键（`Cmd/Ctrl + C/V/A`）直走原始 CDP（`Input.dispatchMouseEvent` / `Input.insertText`）。
+- **人工接管闭环（Human-in-the-Loop）**：Linux 上的 AI 遇到扫码登录、2FA、支付确认或验证码时调用 `POST /api/v1/spaces/:id/handoff`（或 MCP 工具 `ego_handoff_to_human`），屏幕墙对应卡片立即高亮并弹桌面通知；人工操作完点击「交回给 AI」，AI 自动恢复执行。
+- **AI 原生即插即用**：内置 **REST API v1**、**OpenAPI 3.1**（`/api/v1/openapi.json`）、**零依赖 stdio MCP Server**（`ego-wall mcp`）以及 Agent **`SKILL.md`**。
+- **零外部依赖**：纯 Node.js（`>=22`），无需 `npm install`，支持浅色/深色双主题与沉浸式全屏墙（按 `F`）。
 
-### 本地启动
+---
+
+## 快速开始：在 Linux 上远程调用 Mac / Windows 的 `ego(lite)`
+
+### 第一步：准备运行 `ego(lite)` 的 Mac 或 Windows 电脑
+1. 安装并启动 [ego(lite)](https://github.com/citrolabs/ego-lite)，在终端确认 `ego-browser skill` 正常输出；
+2. 开启 SSH（macOS：`系统设置 → 通用 → 共享 → 远程登录`；Windows：开启 `OpenSSH Server`），并配置好从 Linux 到该电脑的免密 SSH 登录。
+
+### 第二步：在 Linux 上创建 SSH 透明转发脚本（`/usr/local/bin/ego-browser`）
+
+```bash
+cat <<'EOF' | sudo tee /usr/local/bin/ego-browser >/dev/null
+#!/usr/bin/env bash
+set -euo pipefail
+
+SSH_KEY="${EGO_SSH_KEY:-$HOME/.ssh/id_ed25519}"
+SSH_HOST="${EGO_SSH_HOST:-user@<Mac或Windows的IP>}"
+REMOTE_BIN="${EGO_REMOTE_BIN:-/Users/<用户名>/.local/bin/ego-browser}"
+CTRL_SOCK="${EGO_SSH_CTRL:-/tmp/ego-browser-ssh.sock}"
+
+remote_cmd=$(printf '%q' "$REMOTE_BIN")
+for arg in "$@"; do
+  remote_cmd+=" $(printf '%q' "$arg")"
+done
+
+exec ssh -T \
+  -i "$SSH_KEY" \
+  -o BatchMode=yes \
+  -o ConnectTimeout=10 \
+  -o ServerAliveInterval=30 \
+  -o ControlMaster=auto \
+  -o ControlPath="$CTRL_SOCK" \
+  -o ControlPersist=10m \
+  "$SSH_HOST" \
+  "$remote_cmd"
+EOF
+sudo chmod +x /usr/local/bin/ego-browser
+
+# 验证 Linux 已经可以直接调用远程电脑上的 ego(lite)
+ego-browser skill | tail -n 3
+```
+
+### 第三步：在 Linux 上启动 `ego-wall`
 
 ```bash
 git clone https://github.com/Jovesong1/ego-wall.git
 cd ego-wall
-node ./bin/ego-wall.mjs --open
+node ./bin/ego-wall.mjs --host 0.0.0.0 --public-host <Linux的局域网或Tailscale_IP> --port 8787
 ```
+
+> 注意：`--public-host` 填你的 Mac / Windows 能够访问到的 Linux IP（局域网 IP 或 Tailscale IP），用于远程 `ego-browser` Worker 直接通过二进制 WebSocket 向 Linux 回传实时画面。
 
 首次启动会自动生成 `.token` 并在终端打印带鉴权的访问链接：
 
 ```text
-ego-wall listening on http://127.0.0.1:8787
-Access URL: http://127.0.0.1:8787/?token=<YOUR_TOKEN>
+ego-wall listening on http://0.0.0.0:8787
+Access URL: http://<Linux_IP>:8787/?token=<YOUR_TOKEN>
 ```
 
-### 常用启动参数
+### 单机本地模式（直接在 Mac / Windows 上运行）
+
+如果直接在装有 `ego(lite)` 的电脑本机启动：
 
 ```bash
-# 本机自用免鉴权
+node ./bin/ego-wall.mjs --open
+# 本机自用免鉴权：
 node ./bin/ego-wall.mjs --no-auth --open
-
-# 局域网访问（自动开启 Token 鉴权 + 登录页）
-node ./bin/ego-wall.mjs --host 0.0.0.0 --public-host 192.168.1.10 --port 8787
-
-# Linux 服务器通过 SSH 桥接远程 Mac 上的 ego(lite)
-node ./bin/ego-wall.mjs --host 0.0.0.0 --public-host <LINUX_IP> --ego-bin /usr/local/bin/ego-browser
 ```
 
 ---
 
 ## 接入 AI（MCP Server）
 
-在 **Claude Desktop / Cursor / Antigravity / Windsurf** 中加入以下 MCP 配置即可让 AI 直接操控浏览器：
+在 Linux（或任意机器）上的 **Claude Desktop / Cursor / Antigravity / Windsurf** 中加入以下 MCP 配置即可让 AI 直接操控远程 `ego(lite)`：
 
 ```json
 {
