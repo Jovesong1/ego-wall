@@ -1,0 +1,1434 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ego · AI Browser Console</title>
+<style>
+  :root {
+    --bg: #f5f5f7;
+    --surface: #ffffff;
+    --surface-2: #f2f2f5;
+    --glass: rgba(255, 255, 255, 0.84);
+    --border: rgba(0, 0, 0, 0.068);
+    --border-strong: rgba(0, 0, 0, 0.12);
+    --ink: #1d1d1f;
+    --ink-2: #6e6e73;
+    --ink-3: #86868b;
+    --accent: #0071e3;
+    --accent-hover: #0077ed;
+    --accent-soft: rgba(0, 113, 227, 0.09);
+    --live: #34c759;
+    --amber: #d97706;
+    --amber-bg: #fffbeb;
+    --amber-border: rgba(217, 119, 6, 0.28);
+    --danger: #ff3b30;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 14px rgba(0, 0, 0, 0.03);
+    --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.06), 0 16px 36px rgba(0, 0, 0, 0.05);
+    --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.08), 0 28px 64px rgba(0, 0, 0, 0.06);
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "PingFang SC", "Helvetica Neue", sans-serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  [data-theme="dark"] {
+    --bg: #111214;
+    --surface: #181a1f;
+    --surface-2: #22252c;
+    --glass: rgba(24, 26, 31, 0.84);
+    --border: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.14);
+    --ink: #f3f4f6;
+    --ink-2: #9ca3af;
+    --ink-3: #6b7280;
+    --accent: #3b82f6;
+    --accent-hover: #60a5fa;
+    --accent-soft: rgba(59, 130, 246, 0.16);
+    --amber-bg: rgba(217, 119, 6, 0.14);
+    --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 8px 28px rgba(0, 0, 0, 0.45);
+    --shadow-lg: 0 20px 60px rgba(0, 0, 0, 0.6);
+  }
+  [data-theme="dark"] .card-tabs { background: #14161a; }
+  [data-theme="dark"] .card-viewport { background: #0c0d10; }
+  [data-theme="dark"] .brand-icon { background: #f3f4f6; color: #111214; }
+  [data-theme="dark"] .dock { background: rgba(24, 26, 31, 0.92); }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font: 13.5px/1.45 var(--sans);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.12); border-radius: 99px; }
+
+  /* Topbar */
+  .topbar {
+    height: 54px;
+    padding: 0 20px;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 14px;
+    background: var(--glass);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    z-index: 30;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+  }
+  body.immersive .topbar {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  body.immersive .topbar:hover,
+  body.immersive .top-trigger:hover + .topbar {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  .top-trigger {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 14px;
+    z-index: 29;
+  }
+  body.immersive .top-trigger { display: block; }
+
+  .bar-left, .bar-center, .bar-right { display: flex; align-items: center; gap: 10px; }
+  .bar-center { justify-content: center; }
+  .bar-right { justify-content: flex-end; }
+
+  .brand { display: inline-flex; align-items: center; gap: 9px; user-select: none; }
+  .brand-icon {
+    width: 26px; height: 26px; border-radius: 7px;
+    background: var(--ink); color: #fff;
+    display: grid; place-items: center;
+    font-weight: 600; font-size: 13px;
+  }
+  .brand-title { font-size: 15px; font-weight: 600; letter-spacing: -0.02em; }
+  .brand-badge {
+    font-size: 11px; font-weight: 500; color: var(--ink-2);
+    background: rgba(0, 0, 0, 0.048); padding: 2px 8px; border-radius: 999px;
+  }
+
+  .seg {
+    display: inline-flex; align-items: center; padding: 3px;
+    border-radius: 10px; background: rgba(0, 0, 0, 0.045); gap: 2px;
+  }
+  .seg button {
+    border: none; background: transparent; color: var(--ink-2);
+    height: 28px; padding: 0 12px; border-radius: 7px;
+    font-size: 12.5px; font-weight: 500; cursor: pointer;
+    transition: all 0.16s ease; font-family: var(--sans);
+  }
+  .seg button:hover { color: var(--ink); }
+  .seg button.active {
+    background: var(--surface); color: var(--ink);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 0.5px 1px rgba(0, 0, 0, 0.04);
+  }
+  .seg button.num { padding: 0 9px; font-variant-numeric: tabular-nums; }
+
+  .btn {
+    height: 32px; padding: 0 12px; border-radius: 9px;
+    border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+    font-size: 12.5px; font-weight: 500; font-family: var(--sans);
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    gap: 6px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    transition: all 0.15s ease; white-space: nowrap;
+  }
+  .btn:hover { background: #fafafa; border-color: var(--border-strong); }
+  .btn:active { transform: scale(0.98); }
+  .btn.primary { background: var(--accent); border-color: transparent; color: #fff; box-shadow: 0 1px 3px rgba(0, 113, 227, 0.28); }
+  .btn.primary:hover { background: var(--accent-hover); }
+  .btn.soft-active { background: var(--accent-soft); border-color: rgba(0, 113, 227, 0.25); color: var(--accent); box-shadow: none; }
+  .btn.danger:hover { background: rgba(255, 59, 48, 0.08); border-color: rgba(255, 59, 48, 0.24); color: var(--danger); }
+  .btn.icon-only { width: 32px; padding: 0; }
+
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    height: 30px; padding: 0 11px; border-radius: 999px;
+    background: rgba(0, 0, 0, 0.038); font-size: 12px; font-weight: 500;
+    color: var(--ink-2); font-variant-numeric: tabular-nums;
+  }
+  .live-dot { width: 7px; height: 7px; border-radius: 50%; background: #c7c7cc; flex-shrink: 0; }
+  .live-dot.on { background: var(--live); box-shadow: 0 0 0 3px rgba(52, 199, 89, 0.18); }
+  .live-dot.amber { background: var(--amber); box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.2); }
+  .fps-tag { color: var(--ink-3); font-family: var(--mono); font-size: 11px; }
+
+  /* Workspace Shell (Main + Collapsible Inspector Drawer) */
+  .workspace {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    overflow: hidden;
+  }
+  .main {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* WALL VIEW */
+  .wall-wrap { flex: 1; overflow-y: auto; padding: 24px 26px; }
+  body.immersive .wall-wrap { padding: 14px; }
+  .wall-grid {
+    display: grid; gap: 20px;
+    grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+    align-content: start;
+  }
+  .wall-grid.cols-1 { grid-template-columns: 1fr; max-width: 1200px; margin: 0 auto; }
+  .wall-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wall-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (max-width: 960px) {
+    .wall-grid, .wall-grid.cols-2, .wall-grid.cols-3 { grid-template-columns: 1fr; }
+    .topbar { grid-template-columns: auto 1fr auto; padding: 0 14px; }
+    .brand-badge { display: none; }
+  }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; overflow: hidden; box-shadow: var(--shadow-sm);
+    cursor: pointer; display: flex; flex-direction: column;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.2s ease;
+  }
+  .card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); border-color: var(--border-strong); }
+  .card.handoff {
+    border-color: var(--amber);
+    box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.14), var(--shadow-md);
+  }
+
+  .card-head {
+    height: 42px; padding: 0 14px; display: flex; align-items: center; gap: 8px;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.045);
+  }
+  .card-title {
+    font-size: 13px; font-weight: 600; color: var(--ink); letter-spacing: -0.01em;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1;
+  }
+  .card-host {
+    font-size: 11.5px; color: var(--ink-3); max-width: 130px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .handoff-pill {
+    font-size: 11px; font-weight: 600; color: var(--amber);
+    background: var(--amber-bg); border: 1px solid var(--amber-border);
+    padding: 2px 7px; border-radius: 999px; white-space: nowrap;
+  }
+  .card-act {
+    width: 24px; height: 24px; border-radius: 6px; border: none;
+    background: transparent; color: var(--ink-3); display: grid; place-items: center;
+    cursor: pointer; opacity: 0; transition: opacity 0.15s, background 0.15s, color 0.15s;
+  }
+  .card:hover .card-act { opacity: 1; }
+  .card-act:hover { background: var(--surface-2); color: var(--ink); }
+  .card-act.danger:hover { background: rgba(255, 59, 48, 0.1); color: var(--danger); }
+
+  .card-viewport {
+    position: relative; aspect-ratio: 16 / 10;
+    background: #ededf0; overflow: hidden;
+  }
+  .card-viewport canvas { width: 100%; height: 100%; display: block; object-fit: cover; }
+
+  .card-tabs {
+    height: 32px;
+    padding: 0 10px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: #fafafa;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.045);
+    overflow-x: auto;
+  }
+  .card-tabs::-webkit-scrollbar { height: 2px; }
+  .ctab {
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ink-2);
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 140px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: all 0.12s;
+  }
+  .ctab:hover { background: rgba(0, 0, 0, 0.045); color: var(--ink); }
+  .ctab.active {
+    background: var(--surface);
+    border-color: var(--border);
+    color: var(--ink);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  }
+  .ctab-label { overflow: hidden; text-overflow: ellipsis; }
+  .ctab-x {
+    width: 14px; height: 14px; border-radius: 4px;
+    display: inline-grid; place-items: center;
+    color: var(--ink-3); font-size: 11px; line-height: 1;
+    opacity: 0; transition: opacity 0.12s, background 0.12s, color 0.12s;
+  }
+  .ctab:hover .ctab-x { opacity: 1; }
+  .ctab-x:hover { background: rgba(255, 59, 48, 0.12); color: var(--danger); }
+  .ctab-add {
+    width: 22px; height: 22px; border-radius: 6px; border: none;
+    background: transparent; color: var(--ink-3); cursor: pointer;
+    display: inline-grid; place-items: center; flex-shrink: 0;
+    font-size: 14px; line-height: 1;
+  }
+  .ctab-add:hover { background: rgba(0, 0, 0, 0.055); color: var(--ink); }
+
+  .card-handoff-bar {
+    display: none;
+    padding: 7px 14px;
+    background: var(--amber-bg);
+    border-top: 1px solid var(--amber-border);
+    font-size: 12px;
+    color: #92400e;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .card.handoff .card-handoff-bar { display: flex; }
+
+  .empty-state { position: absolute; inset: 0; display: none; place-items: center; padding: 24px; }
+  .empty-box {
+    width: 390px; max-width: 100%; text-align: center; padding: 40px 32px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 20px; box-shadow: var(--shadow-sm);
+  }
+  .empty-icon {
+    width: 48px; height: 48px; margin: 0 auto 16px; border-radius: 14px;
+    background: var(--surface-2); color: var(--ink-2); display: grid; place-items: center;
+  }
+  .empty-box h3 { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
+  .empty-box p { margin: 0 0 22px; font-size: 13px; color: var(--ink-2); line-height: 1.6; }
+
+  /* FOCUS VIEW */
+  .focus-wrap { flex: 1; min-height: 0; display: none; flex-direction: column; }
+  .focus-wrap.show { display: flex; }
+
+  .focus-bar {
+    height: 48px; padding: 0 18px; display: flex; align-items: center; gap: 8px;
+    background: var(--surface); border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  .tab-strip { display: flex; align-items: center; gap: 4px; overflow-x: auto; max-width: 34%; }
+  .tab-pill {
+    border: none; background: transparent; color: var(--ink-2);
+    height: 28px; padding: 0 10px; border-radius: 7px; font-size: 12px; font-weight: 500;
+    cursor: pointer; white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis;
+  }
+  .tab-pill:hover { background: var(--surface-2); color: var(--ink); }
+  .tab-pill.active { background: var(--surface-2); color: var(--ink); font-weight: 600; }
+
+  .addr {
+    flex: 1; height: 32px; display: flex; align-items: center; gap: 8px;
+    padding: 0 12px; border-radius: 9px; background: var(--surface-2);
+    border: 1px solid transparent; transition: all 0.15s;
+  }
+  .addr:focus-within {
+    background: var(--surface); border-color: rgba(0, 113, 227, 0.45);
+    box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.12);
+  }
+  .addr input {
+    flex: 1; border: none; outline: none; background: transparent;
+    color: var(--ink); font-size: 12.5px; font-family: var(--sans);
+  }
+  .addr input[readonly] { color: var(--ink-2); }
+
+  .handoff-banner {
+    display: none;
+    padding: 10px 20px;
+    background: var(--amber-bg);
+    border-bottom: 1px solid var(--amber-border);
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 13px;
+    color: #92400e;
+    flex-shrink: 0;
+  }
+  .handoff-banner.show { display: flex; }
+
+  .focus-stage {
+    flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center;
+    padding: 20px; position: relative; overflow: hidden;
+  }
+  .monitor-frame {
+    position: relative; max-width: 100%; max-height: 100%;
+    border-radius: 14px; overflow: hidden; background: var(--surface);
+    border: 1px solid var(--border); box-shadow: var(--shadow-lg);
+    transition: box-shadow 0.2s, border-color 0.2s;
+  }
+  .monitor-frame.interactive {
+    border-color: rgba(0, 113, 227, 0.45);
+    box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.12), var(--shadow-lg);
+  }
+  #focusCanvas {
+    max-width: calc(100vw - 56px);
+    max-height: calc(100vh - 156px);
+    display: block;
+    user-select: none;
+  }
+  .drawer-open #focusCanvas { max-width: calc(100vw - 360px); }
+  .monitor-frame.interactive #focusCanvas { cursor: pointer; }
+
+  .tap-ring {
+    position: absolute; width: 24px; height: 24px; margin: -12px 0 0 -12px;
+    border-radius: 50%; border: 2px solid var(--accent);
+    background: rgba(0, 113, 227, 0.16); pointer-events: none;
+    animation: tapOut 0.36s ease-out forwards;
+  }
+  @keyframes tapOut {
+    from { transform: scale(0.4); opacity: 1; }
+    to { transform: scale(1.7); opacity: 0; }
+  }
+
+  .dock {
+    position: absolute; bottom: 18px; left: 50%;
+    transform: translateX(-50%) translateY(90px); opacity: 0; pointer-events: none;
+    transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 14px;
+    background: rgba(255, 255, 255, 0.9);
+    backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
+    border: 1px solid var(--border-strong); box-shadow: var(--shadow-md);
+    max-width: calc(100% - 28px); z-index: 20;
+  }
+  .dock.show { transform: translateX(-50%) translateY(0); opacity: 1; pointer-events: auto; }
+  .dock input {
+    width: 240px; height: 32px; padding: 0 11px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--surface-2);
+    color: var(--ink); font-size: 12.5px; outline: none;
+  }
+  .dock input:focus { background: var(--surface); border-color: var(--accent); }
+  .kbd {
+    height: 30px; padding: 0 9px; border-radius: 7px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--ink-2); font-size: 11.5px; font-weight: 500;
+    cursor: pointer;
+  }
+  .kbd:hover { background: var(--surface-2); color: var(--ink); }
+
+  /* API DEVELOPER VIEW */
+  .api-wrap {
+    flex: 1;
+    overflow-y: auto;
+    padding: 28px 26px;
+    display: none;
+  }
+  .api-wrap.show { display: block; }
+  .api-inner { max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 22px 24px;
+    box-shadow: var(--shadow-sm);
+  }
+  .panel h3 { margin: 0 0 6px; font-size: 15.5px; font-weight: 600; letter-spacing: -0.015em; }
+  .panel .sub { margin: 0 0 16px; font-size: 13px; color: var(--ink-2); }
+  .cred-row {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+  }
+  @media (max-width: 720px) { .cred-row { grid-template-columns: 1fr; } }
+  .cred-box {
+    background: var(--surface-2); border-radius: 10px; padding: 10px 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .cred-label { font-size: 11px; color: var(--ink-3); font-weight: 500; margin-bottom: 2px; }
+  .cred-val { font-family: var(--mono); font-size: 12px; color: var(--ink); word-break: break-all; }
+
+  .ep-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .ep-table th {
+    text-align: left; font-weight: 500; color: var(--ink-3); font-size: 11.5px;
+    padding: 8px 10px; border-bottom: 1px solid var(--border);
+  }
+  .ep-table td {
+    padding: 10px; border-bottom: 1px solid rgba(0,0,0,0.04); vertical-align: top;
+  }
+  .ep-table tr:last-child td { border-bottom: none; }
+  .method {
+    font-family: var(--mono); font-size: 10.5px; font-weight: 600;
+    padding: 2px 6px; border-radius: 5px; display: inline-block;
+  }
+  .m-get { background: rgba(52, 199, 89, 0.12); color: #15803d; }
+  .m-post { background: rgba(0, 113, 227, 0.1); color: var(--accent); }
+  .m-del { background: rgba(255, 59, 48, 0.1); color: var(--danger); }
+  .ep-path { font-family: var(--mono); font-size: 12px; color: var(--ink); }
+
+  pre.code {
+    margin: 0; padding: 14px 16px; border-radius: 10px;
+    background: #1d1d1f; color: #f5f5f7;
+    font-family: var(--mono); font-size: 12px; line-height: 1.55;
+    overflow-x: auto;
+  }
+
+  /* RIGHT INSPECTOR DRAWER (Live Activity Feed) */
+  .drawer {
+    width: 0;
+    background: var(--surface);
+    border-left: 1px solid transparent;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s;
+    flex-shrink: 0;
+  }
+  .drawer.open { width: 310px; border-left-color: var(--border); }
+  .drawer-head {
+    height: 48px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  .drawer-head span { font-size: 13px; font-weight: 600; }
+  .log-list { flex: 1; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+  .log-item {
+    padding: 8px 10px; border-radius: 9px; background: var(--surface-2);
+    font-size: 12px; display: flex; flex-direction: column; gap: 3px;
+  }
+  .log-top { display: flex; align-items: center; gap: 6px; }
+  .actor-tag {
+    font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 4px; text-transform: uppercase;
+  }
+  .actor-ai { background: var(--accent-soft); color: var(--accent); }
+  .actor-human { background: rgba(52, 199, 89, 0.14); color: #15803d; }
+  .actor-system { background: rgba(0, 0, 0, 0.06); color: var(--ink-2); }
+  .log-action { font-weight: 600; color: var(--ink); }
+  .log-time { margin-left: auto; font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); }
+  .log-detail {
+    font-family: var(--mono); font-size: 11px; color: var(--ink-2);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 22px; right: 22px;
+    padding: 9px 14px; border-radius: 10px;
+    background: var(--ink); color: #fff; font-size: 12.5px; font-weight: 500;
+    box-shadow: var(--shadow-md); opacity: 0; transform: translateY(10px);
+    pointer-events: none; transition: all 0.2s ease; z-index: 80;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  /* Modal */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.24);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    display: none; place-items: center; z-index: 60;
+  }
+  .modal-bg.show { display: grid; }
+  .modal {
+    width: 390px; max-width: calc(100vw - 32px); background: var(--surface);
+    border: 1px solid var(--border); border-radius: 18px; padding: 24px;
+    box-shadow: var(--shadow-lg);
+  }
+  .modal h4 { margin: 0 0 16px; font-size: 16px; font-weight: 600; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 12px; font-weight: 500; color: var(--ink-2); margin-bottom: 6px; }
+  .field input {
+    width: 100%; height: 36px; padding: 0 12px; border-radius: 9px;
+    border: 1px solid var(--border-strong); background: var(--surface-2);
+    color: var(--ink); font-size: 13px; outline: none;
+  }
+  .field input:focus { background: var(--surface); border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.14); }
+  .modal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+</style>
+</head>
+<body>
+  <div class="top-trigger"></div>
+  <header class="topbar">
+    <div class="bar-left">
+      <div class="brand">
+        <div class="brand-icon">e</div>
+        <span class="brand-title">ego</span>
+        <span class="brand-badge">AI Browser Wall</span>
+      </div>
+    </div>
+
+    <div class="bar-center">
+      <div class="seg" id="viewModeSeg">
+        <button data-view="wall" class="active">屏幕墙</button>
+        <button data-view="focus">聚焦</button>
+        <button data-view="api">API 接入</button>
+      </div>
+      <div class="seg" id="gridColsSeg" title="列数布局">
+        <button data-cols="auto" class="active">自动</button>
+        <button data-cols="1" class="num">1</button>
+        <button data-cols="2" class="num">2</button>
+        <button data-cols="3" class="num">3</button>
+      </div>
+    </div>
+
+    <div class="bar-right">
+      <div class="status-pill">
+        <span id="liveDot" class="live-dot"></span>
+        <span id="statusText">连接中</span>
+        <span id="fpsText" class="fps-tag"></span>
+      </div>
+      <button class="btn primary" id="newScreenBtn">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        新建
+      </button>
+      <button class="btn icon-only" id="drawerBtn" title="AI 活动日志">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+      </button>
+      <button class="btn icon-only" id="themeBtn" title="切换浅色/深色主题">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+      </button>
+      <button class="btn icon-only" id="immersiveBtn" title="沉浸全屏 (F)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="workspace" id="workspace">
+    <main class="main">
+      <!-- WALL VIEW -->
+      <section id="wallWrap" class="wall-wrap">
+        <div id="wallGrid" class="wall-grid"></div>
+        <div id="emptyState" class="empty-state">
+          <div class="empty-box">
+            <div class="empty-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                <rect x="2" y="3" width="20" height="14" rx="2.5"/>
+                <line x1="8" y1="21" x2="16" y2="21"/>
+                <line x1="12" y1="17" x2="12" y2="21"/>
+              </svg>
+            </div>
+            <h3>暂无活动画面</h3>
+            <p>AI 通过 API 或 ego-browser 启动任意任务后，所有实时画面将自动平铺在这里。</p>
+            <button class="btn primary" id="emptyNewBtn">新建一个画面</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- FOCUS VIEW -->
+      <section id="focusWrap" class="focus-wrap">
+        <div class="focus-bar">
+          <button class="btn" id="backWallBtn">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 18 9 12 15 6"/></svg>
+            返回
+          </button>
+          <button class="btn icon-only" id="navBackBtn" title="后退">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <button class="btn icon-only" id="navFwdBtn" title="前进">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+          <button class="btn icon-only" id="navReloadBtn" title="刷新页面">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          </button>
+          <div class="tab-strip" id="tabStrip"></div>
+          <button class="btn icon-only" id="newTabBtn" title="新建标签页">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+          <div class="addr">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" stroke-width="1.9"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/></svg>
+            <input id="focusUrl" readonly placeholder="网址" />
+          </div>
+          <button class="btn" id="interactBtn">远程操作</button>
+          <button class="btn icon-only" id="shotBtn" title="下载当前画面截图">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          </button>
+          <button class="btn danger" id="focusCloseBtn">关闭</button>
+        </div>
+
+        <div id="handoffBanner" class="handoff-banner">
+          <div>
+            <strong>AI 请求人工接管</strong> · <span id="handoffReason">请完成登录或验证</span>
+          </div>
+          <button class="btn primary" id="resumeAiBtn">完成操作，交回给 AI</button>
+        </div>
+
+        <div class="focus-stage">
+          <div id="monitorFrame" class="monitor-frame">
+            <canvas id="focusCanvas" width="1280" height="800"></canvas>
+          </div>
+
+          <div id="dock" class="dock">
+            <input id="typeInput" placeholder="输入中文/文本后回车发送（英文可直接键盘输入）..." />
+            <button class="btn primary" id="sendTypeBtn">发送</button>
+            <button class="kbd" data-key="Enter">↵</button>
+            <button class="kbd" data-key="Tab">Tab</button>
+            <button class="kbd" data-key="Backspace">⌫</button>
+            <button class="kbd" data-key="Escape">Esc</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- API DEVELOPER VIEW -->
+      <section id="apiWrap" class="api-wrap">
+        <div class="api-inner">
+          <div class="panel">
+            <h3>AI Agent 控制平面（REST API v1）</h3>
+            <p class="sub">任何 AI Agent（Antigravity、Claude Code、Codex、LangGraph、自研脚本）都可以通过标准 HTTP 接口直接操控 ego(lite)，同时画面实时同步在屏幕墙上，遇到登录或验证码时一键呼叫人工接管。</p>
+            <div class="cred-row">
+              <div class="cred-box">
+                <div>
+                  <div class="cred-label">BASE URL</div>
+                  <div class="cred-val" id="apiBaseUrl">http://127.0.0.1:8787</div>
+                </div>
+                <button class="btn" id="copyBaseBtn">复制</button>
+              </div>
+              <div class="cred-box">
+                <div>
+                  <div class="cred-label">BEARER TOKEN</div>
+                  <div class="cred-val" id="apiTokenMask">••••••••••••••••</div>
+                </div>
+                <div style="display:flex;gap:6px">
+                  <button class="btn" id="toggleTokenBtn">显示</button>
+                  <button class="btn primary" id="copyTokenBtn">复制</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h3>核心接口一览</h3>
+            <p class="sub">所有接口均使用 <code>Authorization: Bearer &lt;TOKEN&gt;</code> 鉴权，返回标准 JSON。</p>
+            <table class="ep-table">
+              <thead>
+                <tr><th style="width:74px">方法</th><th style="width:270px">路径</th><th>用途与参数</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><span class="method m-get">GET</span></td><td class="ep-path">/api/v1/health</td><td>查看 Worker 状态、活跃画面数、实时帧率与在线人数</td></tr>
+                <tr><td><span class="method m-get">GET</span></td><td class="ep-path">/api/v1/spaces</td><td>列出所有活跃 TaskSpace、标签页、URL 与接管状态</td></tr>
+                <tr><td><span class="method m-post">POST</span></td><td class="ep-path">/api/v1/spaces</td><td>新建 AI 浏览器画面：<code>{"name":"research","url":"https://linux.do"}</code></td></tr>
+                <tr><td><span class="method m-post">POST</span></td><td class="ep-path">/api/v1/spaces/:id/navigate</td><td>页面跳转：<code>{"url":"https://...","label":"p1"}</code></td></tr>
+                <tr><td><span class="method m-post">POST</span></td><td class="ep-path">/api/v1/spaces/:id/snapshot</td><td>获取语义 DOM 快照（含可交互 ref）：<code>{"scope":"viewport"}</code></td></tr>
+                <tr><td><span class="method m-post">POST</span></td><td class="ep-path">/api/v1/spaces/:id/screenshot</td><td>获取高清截图 Base64：<code>{"format":"jpeg","quality":85}</code></td></tr>
+                <tr><td><span class="method m-post">POST</span></td><td class="ep-path">/api/v1/spaces/:id/act</td><td>执行动作：<code>click</code> / <code>fill</code> / <code>type</code> / <code>press</code> / <code>wheel</code> / <code>eval</code> / <code>waitForSelector</code></td></tr>
+                <tr><td><span class="method m-post">POST</span></td><td class="ep-path">/api/v1/spaces/:id/handoff</td><td><strong>人工接管（HITL）</strong>：<code>{"reason":"需要扫码登录","wait":true}</code>，屏幕墙高亮提醒，人工点「交回给 AI」后自动返回</td></tr>
+                <tr><td><span class="method m-del">DELETE</span></td><td class="ep-path">/api/v1/spaces/:id</td><td>关闭并清理指定 TaskSpace</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="panel">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+              <h3 style="margin:0">MCP 配置（Claude Desktop / Cursor / Antigravity）</h3>
+              <button class="btn" id="copyMcpBtn">复制 MCP 配置</button>
+            </div>
+            <pre class="code" id="mcpSample"></pre>
+          </div>
+
+          <div class="panel">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+              <h3 style="margin:0">快速调用示例（curl · OpenAPI 3.1: <code>/api/v1/openapi.json</code>）</h3>
+              <button class="btn" id="copyCurlBtn">复制示例</button>
+            </div>
+            <pre class="code" id="curlSample"></pre>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- RIGHT INSPECTOR DRAWER -->
+    <aside class="drawer" id="drawer">
+      <div class="drawer-head">
+        <span>实时活动流</span>
+        <button class="btn icon-only" id="closeDrawerBtn" title="收起">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="log-list" id="logList"></div>
+    </aside>
+  </div>
+
+  <!-- MODAL -->
+  <div id="modalBg" class="modal-bg">
+    <div class="modal">
+      <h4>新建监控画面</h4>
+      <div class="field">
+        <label>名称</label>
+        <input id="newName" placeholder="例如：工作台 1" />
+      </div>
+      <div class="field">
+        <label>网址</label>
+        <input id="newUrl" value="https://example.com" />
+      </div>
+      <div class="modal-foot">
+        <button class="btn" id="cancelModalBtn">取消</button>
+        <button class="btn primary" id="confirmModalBtn">打开</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+const state = {
+  view: "wall",
+  cols: "auto",
+  spaces: [],
+  logs: [],
+  focusSpaceId: null,
+  focusLabel: "",
+  viewport: { w: 1280, h: 800 },
+  interactive: false,
+  ws: null,
+  baseUrl: location.origin,
+  token: "",
+  tokenVisible: false,
+};
+
+const decoders = new Map();
+const tileCanvases = new Map();
+const focusCanvas = $("focusCanvas");
+const focusCtx = focusCanvas.getContext("2d", { alpha: false });
+
+function toast(msg) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove("show"), 1800);
+}
+
+function enqueueFrame(spaceId, jpegBlob) {
+  let d = decoders.get(spaceId);
+  if (!d) {
+    d = { decoding: false, pending: null };
+    decoders.set(spaceId, d);
+  }
+  d.pending = jpegBlob;
+  if (d.decoding) return;
+  decodeNext(spaceId, d);
+}
+
+async function decodeNext(spaceId, d) {
+  d.decoding = true;
+  while (d.pending) {
+    const blob = d.pending;
+    d.pending = null;
+    try {
+      const bmp = await createImageBitmap(blob);
+      if (state.view === "focus" && state.focusSpaceId === spaceId) {
+        if (focusCanvas.width !== bmp.width || focusCanvas.height !== bmp.height) {
+          focusCanvas.width = bmp.width;
+          focusCanvas.height = bmp.height;
+        }
+        focusCtx.drawImage(bmp, 0, 0);
+      } else {
+        const cv = tileCanvases.get(spaceId);
+        if (cv) {
+          if (cv.width !== bmp.width || cv.height !== bmp.height) {
+            cv.width = bmp.width;
+            cv.height = bmp.height;
+          }
+          cv.getContext("2d", { alpha: false }).drawImage(bmp, 0, 0);
+        }
+      }
+      bmp.close();
+    } catch {}
+  }
+  d.decoding = false;
+}
+
+function hostOf(url) {
+  try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; }
+}
+
+function fmtTime(ts) {
+  const d = new Date(ts);
+  return d.toTimeString().slice(0, 8);
+}
+
+function sendWs(obj) {
+  if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+    state.ws.send(JSON.stringify(obj));
+  }
+}
+
+function syncFocusHint() {
+  sendWs({
+    type: "focus",
+    spaceId: state.view === "focus" ? state.focusSpaceId : null,
+    label: state.view === "focus" ? state.focusLabel : "",
+  });
+}
+
+function setView(v) {
+  state.view = v;
+  document.querySelectorAll("#viewModeSeg button").forEach((b) => {
+    b.classList.toggle("active", b.dataset.view === v);
+  });
+  $("gridColsSeg").style.display = v === "wall" ? "inline-flex" : "none";
+  $("wallWrap").style.display = v === "wall" ? "block" : "none";
+  $("focusWrap").classList.toggle("show", v === "focus");
+  $("apiWrap").classList.toggle("show", v === "api");
+
+  if (v !== "focus") {
+    state.interactive = false;
+    syncInteractive();
+  }
+  if (v === "wall") renderWall();
+  if (v === "focus") renderFocusMeta();
+  syncFocusHint();
+}
+
+function setCols(c) {
+  state.cols = c;
+  document.querySelectorAll("#gridColsSeg button").forEach((b) => {
+    b.classList.toggle("active", b.dataset.cols === c);
+  });
+  $("wallGrid").className = "wall-grid" + (c === "auto" ? "" : " cols-" + c);
+}
+
+function syncInteractive() {
+  const on = state.interactive;
+  $("interactBtn").classList.toggle("soft-active", on);
+  $("interactBtn").textContent = on ? "远程操作 · 开" : "远程操作";
+  $("monitorFrame").classList.toggle("interactive", on);
+  $("dock").classList.toggle("show", on);
+  $("focusUrl").readOnly = !on;
+}
+
+function enterFocus(spaceId, label, autoInteract = false) {
+  state.focusSpaceId = spaceId;
+  state.focusLabel = label || "";
+  setView("focus");
+  if (autoInteract) {
+    state.interactive = true;
+    syncInteractive();
+  }
+}
+
+function downloadCanvas(canvas, filename) {
+  const a = document.createElement("a");
+  a.href = canvas.toDataURL("image/png");
+  a.download = filename;
+  a.click();
+  toast("已保存截图");
+}
+
+function renderWall() {
+  if (state.view !== "wall") return;
+  const spaces = state.spaces;
+  const grid = $("wallGrid");
+
+  if (spaces.length === 0) {
+    grid.innerHTML = "";
+    tileCanvases.clear();
+    $("emptyState").style.display = "grid";
+    return;
+  }
+  $("emptyState").style.display = "none";
+
+  const existing = new Map();
+  for (const el of grid.children) existing.set(el.dataset.sid, el);
+  const seen = new Set();
+
+  for (const s of spaces) {
+    const sid = String(s.spaceId);
+    seen.add(sid);
+    let card = existing.get(sid);
+    if (!card) {
+      card = document.createElement("div");
+      card.className = "card";
+      card.dataset.sid = sid;
+      card.innerHTML = `
+        <div class="card-head">
+          <span class="live-dot on"></span>
+          <span class="card-title"></span>
+          <span class="handoff-pill" style="display:none">需人工接管</span>
+          <span class="card-host"></span>
+          <button class="card-act shot-btn" title="截图">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          </button>
+          <button class="card-act danger close-btn" title="关闭">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <div class="card-tabs"></div>
+        <div class="card-viewport">
+          <canvas width="1280" height="800"></canvas>
+        </div>
+        <div class="card-handoff-bar">
+          <span class="ho-reason"></span>
+          <button class="btn primary" style="height:24px;padding:0 9px;font-size:11.5px">立即接管</button>
+        </div>
+      `;
+      tileCanvases.set(s.spaceId, card.querySelector("canvas"));
+      card.addEventListener("click", (e) => {
+        if (e.target.closest("button") || e.target.closest(".card-tabs")) return;
+        enterFocus(s.spaceId, s.label, Boolean(s.handoff));
+      });
+      card.querySelector(".shot-btn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        downloadCanvas(card.querySelector("canvas"), `ego-space-${sid}.png`);
+      });
+      card.querySelector(".close-btn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        sendWs({ type: "cmd", payload: { type: "close", spaceId: s.spaceId } });
+      });
+      card.querySelector(".card-handoff-bar button").addEventListener("click", (e) => {
+        e.stopPropagation();
+        enterFocus(s.spaceId, s.label, true);
+      });
+      grid.appendChild(card);
+    }
+
+    const isHo = Boolean(s.handoff);
+    card.classList.toggle("handoff", isHo);
+    card.querySelector(".live-dot").className = "live-dot " + (isHo ? "amber" : "on");
+    card.querySelector(".handoff-pill").style.display = isHo ? "inline-block" : "none";
+    if (isHo) card.querySelector(".ho-reason").textContent = s.handoff.reason || "需要人工接管";
+    card.querySelector(".card-title").textContent = s.title || s.name || ("画面 " + sid);
+    card.querySelector(".card-host").textContent = hostOf(s.url);
+
+    // Render multi-tab bar on each Wall card
+    const tabsEl = card.querySelector(".card-tabs");
+    const tabs = s.tabs || [];
+    const sig = tabs.map((t) => `${t.label}:${t.title || t.url}:${t.label === s.label ? 1 : 0}`).join("|");
+    if (tabsEl.dataset.sig !== sig) {
+      tabsEl.dataset.sig = sig;
+      tabsEl.innerHTML = "";
+      for (const tab of tabs) {
+        const btn = document.createElement("button");
+        btn.className = "ctab" + (tab.label === s.label ? " active" : "");
+        btn.innerHTML = `<span class="ctab-label"></span>` + (tabs.length > 1 ? `<span class="ctab-x" title="关闭标签">×</span>` : "");
+        btn.querySelector(".ctab-label").textContent = (tab.title || tab.url || tab.label).slice(0, 18);
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (e.target.classList.contains("ctab-x")) {
+            sendWs({ type: "cmd", payload: { type: "closeTab", spaceId: s.spaceId, label: tab.label } });
+            return;
+          }
+          sendWs({ type: "cmd", payload: { type: "selectTab", spaceId: s.spaceId, label: tab.label } });
+        });
+        tabsEl.appendChild(btn);
+      }
+      const addBtn = document.createElement("button");
+      addBtn.className = "ctab-add";
+      addBtn.title = "新建标签页";
+      addBtn.textContent = "+";
+      addBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        sendWs({ type: "cmd", payload: { type: "newTab", spaceId: s.spaceId } });
+      });
+      tabsEl.appendChild(addBtn);
+    }
+  }
+
+  for (const [sid, el] of existing.entries()) {
+    if (!seen.has(sid)) {
+      tileCanvases.delete(Number(sid));
+      el.remove();
+    }
+  }
+}
+
+function renderFocusMeta() {
+  if (state.view !== "focus") return;
+  const s = state.spaces.find((x) => x.spaceId === state.focusSpaceId);
+  if (!s) {
+    if (state.spaces.length > 0) enterFocus(state.spaces[0].spaceId, state.spaces[0].label);
+    else setView("wall");
+    return;
+  }
+  state.focusLabel = s.label || state.focusLabel;
+  if (s.viewport) state.viewport = s.viewport;
+
+  if (document.activeElement !== $("focusUrl")) {
+    $("focusUrl").value = s.url || "";
+  }
+
+  const isHo = Boolean(s.handoff);
+  $("handoffBanner").classList.toggle("show", isHo);
+  if (isHo) $("handoffReason").textContent = s.handoff.reason || "需要人工接管";
+
+  const strip = $("tabStrip");
+  const tabs = s.tabs || [];
+  const sig = tabs.map((t) => `${t.label}:${t.title || t.url}:${t.label === state.focusLabel ? 1 : 0}`).join("|");
+  if (strip.dataset.sig !== sig) {
+    strip.dataset.sig = sig;
+    strip.innerHTML = "";
+    for (const tab of tabs) {
+      const btn = document.createElement("button");
+      btn.className = "ctab" + (tab.label === state.focusLabel ? " active" : "");
+      btn.style.height = "28px";
+      btn.style.maxWidth = "170px";
+      btn.innerHTML = `<span class="ctab-label"></span>` + (tabs.length > 1 ? `<span class="ctab-x" title="关闭标签">×</span>` : "");
+      btn.querySelector(".ctab-label").textContent = (tab.title || tab.url || tab.label).slice(0, 20);
+      btn.addEventListener("click", (e) => {
+        if (e.target.classList.contains("ctab-x")) {
+          sendWs({ type: "cmd", payload: { type: "closeTab", spaceId: s.spaceId, label: tab.label } });
+          return;
+        }
+        state.focusLabel = tab.label;
+        sendWs({ type: "cmd", payload: { type: "selectTab", spaceId: s.spaceId, label: tab.label } });
+        syncFocusHint();
+      });
+      strip.appendChild(btn);
+    }
+  }
+}
+
+function renderLogs() {
+  const list = $("logList");
+  list.innerHTML = "";
+  if (state.logs.length === 0) {
+    list.innerHTML = '<div style="text-align:center;color:var(--ink-3);padding:32px 12px;font-size:12px">暂无活动记录</div>';
+    return;
+  }
+  for (const it of state.logs.slice(0, 50)) {
+    const div = document.createElement("div");
+    div.className = "log-item";
+    const actorCls = it.actor === "ai" ? "actor-ai" : it.actor === "human" ? "actor-human" : "actor-system";
+    const msTag = it.ms != null ? ` · ${it.ms}ms` : "";
+    const sidTag = it.spaceId != null ? ` #${it.spaceId}` : "";
+    div.innerHTML = `
+      <div class="log-top">
+        <span class="actor-tag ${actorCls}">${it.actor}</span>
+        <span class="log-action">${it.action}${sidTag}</span>
+        <span class="log-time">${fmtTime(it.ts)}${msTag}</span>
+      </div>
+      ${it.detail ? `<div class="log-detail"></div>` : ""}
+    `;
+    if (it.detail) div.querySelector(".log-detail").textContent = it.detail;
+    list.appendChild(div);
+  }
+}
+
+function updateApiDocs() {
+  $("apiBaseUrl").textContent = state.baseUrl;
+  $("apiTokenMask").textContent = state.tokenVisible ? state.token : "••••••••••••••••••••••••";
+  $("toggleTokenBtn").textContent = state.tokenVisible ? "隐藏" : "显示";
+  $("mcpSample").textContent = JSON.stringify({
+    mcpServers: {
+      "ego-wall": {
+        command: "npx",
+        args: ["-y", "ego-wall", "mcp", "--url", state.baseUrl],
+        env: { EGO_WALL_TOKEN: state.token || "<TOKEN>" },
+      },
+    },
+  }, null, 2);
+  $("curlSample").textContent =
+`# 1. 创建一个 AI 浏览器画面（自动出现在屏幕墙）
+curl -X POST ${state.baseUrl}/api/v1/spaces \\
+  -H "Authorization: Bearer ${state.token || "<TOKEN>"}" \\
+  -H "Content-Type: application/json" \\
+  -d '{"name":"research","url":"https://example.com"}'
+
+# 2. 获取页面语义快照（AI 读取页面结构）
+curl -X POST ${state.baseUrl}/api/v1/spaces/7/snapshot \\
+  -H "Authorization: Bearer ${state.token || "<TOKEN>"}"
+
+# 3. 执行点击/输入等动作
+curl -X POST ${state.baseUrl}/api/v1/spaces/7/act \\
+  -H "Authorization: Bearer ${state.token || "<TOKEN>"}" \\
+  -H "Content-Type: application/json" \\
+  -d '{"action":"click","selector":"@12"}'
+
+# 4. 遇到登录或验证时，呼叫人类接管并阻塞等待人工交回
+curl -X POST ${state.baseUrl}/api/v1/spaces/7/handoff \\
+  -H "Authorization: Bearer ${state.token || "<TOKEN>"}" \\
+  -H "Content-Type: application/json" \\
+  -d '{"reason":"请扫码登录","wait":true}'`;
+}
+
+function showTapRing(clientX, clientY) {
+  const frame = $("monitorFrame");
+  const rect = frame.getBoundingClientRect();
+  const el = document.createElement("div");
+  el.className = "tap-ring";
+  el.style.left = (clientX - rect.left) + "px";
+  el.style.top = (clientY - rect.top) + "px";
+  frame.appendChild(el);
+  setTimeout(() => el.remove(), 380);
+}
+
+// Bootstrap + WebSocket
+async function bootstrap() {
+  try {
+    const r = await fetch("/api/bootstrap", { cache: "no-store" });
+    if (r.ok) {
+      const d = await r.json();
+      state.baseUrl = d.baseUrl || location.origin;
+      state.token = d.token || "";
+      state.logs = d.logs || [];
+      renderLogs();
+      updateApiDocs();
+    }
+  } catch {}
+}
+
+const notifiedHandoffs = new Set();
+
+function notifyHandoffs(spaces) {
+  for (const s of spaces) {
+    if (s.handoff && !notifiedHandoffs.has(s.spaceId)) {
+      notifiedHandoffs.add(s.spaceId);
+      toast(`Space #${s.spaceId} 需要人工接管：${s.handoff.reason || ""}`);
+      if ("Notification" in window && Notification.permission === "granted") {
+        new Notification(`ego-wall · 需要人工接管 (#${s.spaceId})`, {
+          body: s.handoff.reason || "请返回屏幕墙完成操作",
+        });
+      }
+    } else if (!s.handoff) {
+      notifiedHandoffs.delete(s.spaceId);
+    }
+  }
+}
+
+function connectWs() {
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  const ws = new WebSocket(`${proto}//${location.host}/ws`);
+  ws.binaryType = "arraybuffer";
+  state.ws = ws;
+
+  ws.onopen = () => syncFocusHint();
+
+  ws.onmessage = (ev) => {
+    if (typeof ev.data === "string") {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === "meta") {
+        state.spaces = msg.spaces || [];
+        notifyHandoffs(state.spaces);
+        const n = state.spaces.length;
+        const hasHo = state.spaces.some((s) => s.handoff);
+        $("liveDot").className = "live-dot" + (hasHo ? " amber" : n > 0 ? " on" : "");
+        $("statusText").textContent = hasHo ? "需人工接管" : n > 0 ? `${n} 路实时` : "待机";
+        $("fpsText").textContent = n > 0 && msg.fps ? `${msg.fps} fps` : "";
+        if (state.view === "wall") renderWall();
+        else if (state.view === "focus") renderFocusMeta();
+      } else if (msg.type === "log" && msg.item) {
+        state.logs.unshift(msg.item);
+        if (state.logs.length > 100) state.logs.length = 100;
+        renderLogs();
+      }
+      return;
+    }
+
+    const view = new DataView(ev.data);
+    if (ev.data.byteLength <= 4) return;
+    const spaceId = view.getUint32(0, false);
+    const blob = new Blob([ev.data.slice(4)], { type: "image/jpeg" });
+    enqueueFrame(spaceId, blob);
+  };
+
+  ws.onclose = () => {
+    $("liveDot").className = "live-dot";
+    $("statusText").textContent = "重连中";
+    $("fpsText").textContent = "";
+    setTimeout(connectWs, 800);
+  };
+}
+
+// Event Bindings
+document.querySelectorAll("#viewModeSeg button").forEach((b) => {
+  b.addEventListener("click", () => {
+    if (b.dataset.view === "focus" && !state.focusSpaceId && state.spaces.length > 0) {
+      state.focusSpaceId = state.spaces[0].spaceId;
+      state.focusLabel = state.spaces[0].label;
+    }
+    setView(b.dataset.view);
+  });
+});
+document.querySelectorAll("#gridColsSeg button").forEach((b) => {
+  b.addEventListener("click", () => setCols(b.dataset.cols));
+});
+
+$("backWallBtn").addEventListener("click", () => setView("wall"));
+$("navBackBtn").addEventListener("click", () => {
+  if (state.focusSpaceId) sendWs({ type: "cmd", payload: { type: "back", spaceId: state.focusSpaceId } });
+});
+$("navFwdBtn").addEventListener("click", () => {
+  if (state.focusSpaceId) sendWs({ type: "cmd", payload: { type: "forward", spaceId: state.focusSpaceId } });
+});
+$("navReloadBtn").addEventListener("click", () => {
+  if (state.focusSpaceId) sendWs({ type: "cmd", payload: { type: "reload", spaceId: state.focusSpaceId } });
+});
+$("themeBtn").addEventListener("click", () => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  localStorage.setItem("ego_wall_theme", next);
+});
+if (localStorage.getItem("ego_wall_theme") === "dark") {
+  document.documentElement.dataset.theme = "dark";
+}
+$("interactBtn").addEventListener("click", () => {
+  state.interactive = !state.interactive;
+  syncInteractive();
+  if (state.interactive && "Notification" in window && Notification.permission === "default") {
+    Notification.requestPermission().catch(() => {});
+  }
+});
+$("newTabBtn").addEventListener("click", () => {
+  if (!state.focusSpaceId) return;
+  sendWs({ type: "cmd", payload: { type: "newTab", spaceId: state.focusSpaceId } });
+});
+$("shotBtn").addEventListener("click", () => {
+  downloadCanvas(focusCanvas, `ego-space-${state.focusSpaceId || "view"}.png`);
+});
+$("resumeAiBtn").addEventListener("click", () => {
+  if (!state.focusSpaceId) return;
+  sendWs({ type: "resume", spaceId: state.focusSpaceId });
+  toast("已交回给 AI 继续执行");
+});
+
+function toggleDrawer(force) {
+  const open = force !== undefined ? force : !$("drawer").classList.contains("open");
+  $("drawer").classList.toggle("open", open);
+  $("workspace").classList.toggle("drawer-open", open);
+  $("drawerBtn").classList.toggle("soft-active", open);
+}
+$("drawerBtn").addEventListener("click", () => toggleDrawer());
+$("closeDrawerBtn").addEventListener("click", () => toggleDrawer(false));
+
+$("immersiveBtn").addEventListener("click", () => {
+  document.body.classList.toggle("immersive");
+  $("immersiveBtn").classList.toggle("soft-active", document.body.classList.contains("immersive"));
+});
+
+$("focusCloseBtn").addEventListener("click", () => {
+  if (!state.focusSpaceId) return;
+  const sid = state.focusSpaceId;
+  state.focusSpaceId = null;
+  sendWs({ type: "cmd", payload: { type: "close", spaceId: sid } });
+  setView("wall");
+});
+
+focusCanvas.addEventListener("click", (e) => {
+  if (!state.interactive || !state.focusSpaceId) return;
+  showTapRing(e.clientX, e.clientY);
+  const rect = focusCanvas.getBoundingClientRect();
+  const x = Math.round(((e.clientX - rect.left) / rect.width) * state.viewport.w);
+  const y = Math.round(((e.clientY - rect.top) / rect.height) * state.viewport.h);
+  sendWs({ type: "cmd", payload: { type: "click", spaceId: state.focusSpaceId, x, y } });
+});
+
+let wheelTimer = null, wheelDx = 0, wheelDy = 0, wheelX = 0, wheelY = 0;
+focusCanvas.addEventListener("wheel", (e) => {
+  if (!state.interactive || !state.focusSpaceId) return;
+  e.preventDefault();
+  const rect = focusCanvas.getBoundingClientRect();
+  wheelX = Math.round(((e.clientX - rect.left) / rect.width) * state.viewport.w);
+  wheelY = Math.round(((e.clientY - rect.top) / rect.height) * state.viewport.h);
+  wheelDx += Math.round(e.deltaX);
+  wheelDy += Math.round(e.deltaY);
+  if (!wheelTimer) {
+    wheelTimer = setTimeout(() => {
+      const dx = wheelDx, dy = wheelDy;
+      wheelDx = 0; wheelDy = 0; wheelTimer = null;
+      sendWs({ type: "cmd", payload: { type: "wheel", spaceId: state.focusSpaceId, x: wheelX, y: wheelY, dx, dy } });
+    }, 30);
+  }
+}, { passive: false });
+
+$("focusUrl").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && state.interactive && state.focusSpaceId) {
+    let url = $("focusUrl").value.trim();
+    if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
+    if (url) sendWs({ type: "cmd", payload: { type: "goto", spaceId: state.focusSpaceId, url } });
+  }
+});
+
+$("sendTypeBtn").addEventListener("click", () => {
+  const text = $("typeInput").value;
+  if (!text || !state.focusSpaceId) return;
+  $("typeInput").value = "";
+  sendWs({ type: "cmd", payload: { type: "type", spaceId: state.focusSpaceId, text } });
+});
+$("typeInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") $("sendTypeBtn").click();
+});
+document.querySelectorAll(".kbd[data-key]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if (!state.focusSpaceId) return;
+    sendWs({ type: "cmd", payload: { type: "key", spaceId: state.focusSpaceId, key: btn.dataset.key } });
+  });
+});
+
+// Copy buttons in API view
+$("copyBaseBtn").addEventListener("click", () => { navigator.clipboard.writeText(state.baseUrl); toast("已复制 Base URL"); });
+$("toggleTokenBtn").addEventListener("click", () => { state.tokenVisible = !state.tokenVisible; updateApiDocs(); });
+$("copyTokenBtn").addEventListener("click", () => { navigator.clipboard.writeText(state.token); toast("已复制 Bearer Token"); });
+$("copyMcpBtn").addEventListener("click", () => { navigator.clipboard.writeText($("mcpSample").textContent); toast("已复制 MCP 配置"); });
+$("copyCurlBtn").addEventListener("click", () => { navigator.clipboard.writeText($("curlSample").textContent); toast("已复制 curl 示例"); });
+
+// Modal
+function openModal() {
+  $("newName").value = "画面-" + Math.floor(10 + Math.random() * 89);
+  $("modalBg").classList.add("show");
+  $("newUrl").focus();
+  $("newUrl").select();
+}
+function closeModal() { $("modalBg").classList.remove("show"); }
+$("newScreenBtn").addEventListener("click", openModal);
+$("emptyNewBtn").addEventListener("click", openModal);
+$("cancelModalBtn").addEventListener("click", closeModal);
+$("modalBg").addEventListener("click", (e) => { if (e.target === $("modalBg")) closeModal(); });
+$("confirmModalBtn").addEventListener("click", () => {
+  const name = $("newName").value.trim() || ("画面-" + Date.now());
+  let url = $("newUrl").value.trim() || "https://linux.do";
+  if (!/^https?:\/\//i.test(url)) url = "https://" + url;
+  closeModal();
+  sendWs({ type: "cmd", payload: { type: "demo", name, url } });
+});
+
+// Global Keyboard Forwarding + Shortcuts
+document.addEventListener("keydown", (e) => {
+  const inInput = ["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName);
+  if (e.key === "Escape") {
+    if ($("modalBg").classList.contains("show")) return closeModal();
+    if (document.body.classList.contains("immersive")) {
+      document.body.classList.remove("immersive");
+      $("immersiveBtn").classList.remove("soft-active");
+      return;
+    }
+    if (state.view === "focus" && !inInput && !state.interactive) setView("wall");
+    if (state.view === "focus" && !inInput && state.interactive) {
+      sendWs({ type: "cmd", payload: { type: "key", spaceId: state.focusSpaceId, key: "Escape" } });
+    }
+    return;
+  }
+  if (inInput) return;
+
+  // Direct keyboard & shortcut forwarding when Remote Control is ON in Focus view
+  if (state.view === "focus" && state.interactive && state.focusSpaceId) {
+    if ((e.ctrlKey || e.metaKey) && ["a", "c", "v", "x", "z"].includes(e.key.toLowerCase())) {
+      e.preventDefault();
+      sendWs({ type: "cmd", payload: { type: "key", spaceId: state.focusSpaceId, key: "ControlOrMeta+" + e.key.toLowerCase() } });
+      return;
+    }
+    if (["Enter", "Backspace", "Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+      e.preventDefault();
+      sendWs({ type: "cmd", payload: { type: "key", spaceId: state.focusSpaceId, key: e.key } });
+      return;
+    }
+    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      sendWs({ type: "cmd", payload: { type: "type", spaceId: state.focusSpaceId, text: e.key } });
+      return;
+    }
+  }
+
+  if (e.key === "f" || e.key === "F") $("immersiveBtn").click();
+});
+
+bootstrap();
+connectWs();
+</script>
+</body>
+</html>

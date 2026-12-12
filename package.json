@@ -1,0 +1,35 @@
+{
+  "name": "ego-wall",
+  "version": "1.0.0",
+  "description": "Self-hosted, zero-dependency AI Browser Screen Wall, REST API, MCP Server & Human-in-the-Loop console for ego(lite).",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Jovesong1/ego-wall.git"
+  },
+  "homepage": "https://github.com/Jovesong1/ego-wall#readme",
+  "bugs": {
+    "url": "https://github.com/Jovesong1/ego-wall/issues"
+  },
+  "bin": {
+    "ego-wall": "./bin/ego-wall.mjs"
+  },
+  "scripts": {
+    "start": "node ./bin/ego-wall.mjs",
+    "mcp": "node ./bin/ego-wall.mjs mcp"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "keywords": [
+    "ego-lite",
+    "ego-browser",
+    "ai-agent",
+    "mcp",
+    "browser-automation",
+    "human-in-the-loop",
+    "screen-wall",
+    "cdp"
+  ]
+}
