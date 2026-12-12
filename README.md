@@ -2,7 +2,12 @@
 
 **Let Linux servers & AI agents remotely drive [`ego(lite)`](https://github.com/citrolabs/ego-lite) running on your macOS / Windows computer — with a live multi-screen wall, REST API, MCP Server, and Human-in-the-Loop (HITL) console.**
 
-[中文文档](./README_zh.md)
+[中文文档](./README_zh.md) · [AI Agent Guide (`llms.txt`)](./llms.txt) · [`AGENTS.md`](./AGENTS.md)
+
+> **For AI Agents (1-line setup):** Paste this to Claude Code, Antigravity, Cursor, or Codex:
+> ```text
+> Read https://raw.githubusercontent.com/Jovesong1/ego-wall/main/llms.txt and set up ego-wall so you can remotely control ego(lite) on my Mac/Windows and connect via MCP.
+> ```
 
 ---
 
@@ -75,45 +80,19 @@ flowchart LR
 1. Install and launch [ego(lite)](https://github.com/citrolabs/ego-lite) and verify `ego-browser skill` works locally.
 2. Enable SSH (macOS: **System Settings → General → Sharing → Remote Login**; Windows: **OpenSSH Server**) and configure passwordless SSH login from your Linux machine.
 
-### Step 2: Create the SSH Wrapper on Linux (`/usr/local/bin/ego-browser`)
-
-```bash
-cat <<'EOF' | sudo tee /usr/local/bin/ego-browser >/dev/null
-#!/usr/bin/env bash
-set -euo pipefail
-
-SSH_KEY="${EGO_SSH_KEY:-$HOME/.ssh/id_ed25519}"
-SSH_HOST="${EGO_SSH_HOST:-user@<MAC_OR_WIN_IP>}"
-REMOTE_BIN="${EGO_REMOTE_BIN:-/Users/<user>/.local/bin/ego-browser}"
-CTRL_SOCK="${EGO_SSH_CTRL:-/tmp/ego-browser-ssh.sock}"
-
-remote_cmd=$(printf '%q' "$REMOTE_BIN")
-for arg in "$@"; do
-  remote_cmd+=" $(printf '%q' "$arg")"
-done
-
-exec ssh -T \
-  -i "$SSH_KEY" \
-  -o BatchMode=yes \
-  -o ConnectTimeout=10 \
-  -o ServerAliveInterval=30 \
-  -o ControlMaster=auto \
-  -o ControlPath="$CTRL_SOCK" \
-  -o ControlPersist=10m \
-  "$SSH_HOST" \
-  "$remote_cmd"
-EOF
-sudo chmod +x /usr/local/bin/ego-browser
-
-# Verify Linux can call remote ego(lite)
-ego-browser skill | tail -n 3
-```
-
-### Step 3: Start `ego-wall` on Linux
+### Step 2: Install the SSH Bridge on Linux (1 command)
 
 ```bash
 git clone https://github.com/Jovesong1/ego-wall.git
 cd ego-wall
+./scripts/setup-linux-bridge.sh --ssh <user>@<MAC_OR_WIN_IP> --key ~/.ssh/id_ed25519
+```
+
+This automatically detects `ego-browser` on your Mac/Windows host, installs `/usr/local/bin/ego-browser` (with SSH `ControlMaster`), and verifies `ego-browser skill`.
+
+### Step 3: Start `ego-wall` on Linux
+
+```bash
 node ./bin/ego-wall.mjs --host 0.0.0.0 --public-host <LINUX_LAN_OR_TAILSCALE_IP> --port 8787
 ```
 

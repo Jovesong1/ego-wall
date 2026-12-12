@@ -2,7 +2,12 @@
 
 **让 Linux 服务器 / Linux 下的 AI Agent 远程调用其他电脑（macOS / Windows）上的 [`ego(lite)`](https://github.com/citrolabs/ego-lite) 浏览器——自带低延迟多路屏幕墙、REST API、MCP Server 与人工接管（HITL）控制台。**
 
-[English](./README.md)
+[English](./README.md) · [AI Agent 专读文档 (`llms.txt`)](./llms.txt) · [`AGENTS.md`](./AGENTS.md)
+
+> **让 AI Agent 一句话帮你装好并用起来**（直接复制发给 Claude Code / Antigravity / Cursor / Codex）：
+> ```text
+> 请阅读 https://raw.githubusercontent.com/Jovesong1/ego-wall/main/llms.txt ，帮我配置 ego-wall，让这台 Linux 可以远程调用我 Mac/Windows 上的 ego(lite) 并接入 MCP。
+> ```
 
 ---
 
@@ -75,45 +80,19 @@ flowchart LR
 1. 安装并启动 [ego(lite)](https://github.com/citrolabs/ego-lite)，在终端确认 `ego-browser skill` 正常输出；
 2. 开启 SSH（macOS：`系统设置 → 通用 → 共享 → 远程登录`；Windows：开启 `OpenSSH Server`），并配置好从 Linux 到该电脑的免密 SSH 登录。
 
-### 第二步：在 Linux 上创建 SSH 透明转发脚本（`/usr/local/bin/ego-browser`）
-
-```bash
-cat <<'EOF' | sudo tee /usr/local/bin/ego-browser >/dev/null
-#!/usr/bin/env bash
-set -euo pipefail
-
-SSH_KEY="${EGO_SSH_KEY:-$HOME/.ssh/id_ed25519}"
-SSH_HOST="${EGO_SSH_HOST:-user@<Mac或Windows的IP>}"
-REMOTE_BIN="${EGO_REMOTE_BIN:-/Users/<用户名>/.local/bin/ego-browser}"
-CTRL_SOCK="${EGO_SSH_CTRL:-/tmp/ego-browser-ssh.sock}"
-
-remote_cmd=$(printf '%q' "$REMOTE_BIN")
-for arg in "$@"; do
-  remote_cmd+=" $(printf '%q' "$arg")"
-done
-
-exec ssh -T \
-  -i "$SSH_KEY" \
-  -o BatchMode=yes \
-  -o ConnectTimeout=10 \
-  -o ServerAliveInterval=30 \
-  -o ControlMaster=auto \
-  -o ControlPath="$CTRL_SOCK" \
-  -o ControlPersist=10m \
-  "$SSH_HOST" \
-  "$remote_cmd"
-EOF
-sudo chmod +x /usr/local/bin/ego-browser
-
-# 验证 Linux 已经可以直接调用远程电脑上的 ego(lite)
-ego-browser skill | tail -n 3
-```
-
-### 第三步：在 Linux 上启动 `ego-wall`
+### 第二步：在 Linux 上一键安装 SSH 桥接（1 条命令）
 
 ```bash
 git clone https://github.com/Jovesong1/ego-wall.git
 cd ego-wall
+./scripts/setup-linux-bridge.sh --ssh <用户名>@<Mac或Windows的IP> --key ~/.ssh/id_ed25519
+```
+
+脚本会自动探测远程电脑上的 `ego-browser` 路径、安装带 SSH `ControlMaster` 连接复用的 `/usr/local/bin/ego-browser`，并自动验证连通性。
+
+### 第三步：在 Linux 上启动 `ego-wall`
+
+```bash
 node ./bin/ego-wall.mjs --host 0.0.0.0 --public-host <Linux的局域网或Tailscale_IP> --port 8787
 ```
 

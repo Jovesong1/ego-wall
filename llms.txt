@@ -1,0 +1,88 @@
+# ego-wall (AI Agent Guide)
+
+> Self-hosted, zero-dependency bridge that lets Linux servers & AI agents remotely drive `ego(lite)` running on macOS/Windows over SSH — with a live multi-screen WebSocket wall, REST API v1, OpenAPI 3.1, stdio MCP server, and Human-in-the-Loop (HITL) escalation.
+
+Repository: https://github.com/Jovesong1/ego-wall
+Requirements: Node.js >= 22 (zero npm dependencies), `ego(lite)` running on macOS or Windows.
+
+---
+
+## 1. Fast Setup (Choose Mode A or Mode B)
+
+### Mode A: Linux Host -> Remote macOS / Windows running `ego(lite)` (Recommended for Linux AI Agents)
+1. Ensure passwordless SSH works from Linux to the Mac/Windows host (`ssh -i <key> <user>@<host> true`).
+2. Run the one-step bridge installer on Linux:
+   ```bash
+   ./scripts/setup-linux-bridge.sh --ssh <user>@<mac_or_win_ip> --key ~/.ssh/id_ed25519
+   ```
+   This auto-detects the remote `ego-browser` binary, installs `/usr/local/bin/ego-browser` (using SSH ControlMaster), and verifies `ego-browser skill`.
+3. Start `ego-wall` on Linux (`--public-host` must be the Linux IP reachable from the Mac/Windows machine over LAN or Tailscale):
+   ```bash
+   node ./bin/ego-wall.mjs --host 0.0.0.0 --public-host <LINUX_IP> --port 8787
+   ```
+   A bearer token is auto-generated in `.token` and printed to stdout.
+
+### Mode B: Local Single-Machine (Directly on macOS / Windows)
+```bash
+node ./bin/ego-wall.mjs --open
+# Or without auth on localhost only:
+node ./bin/ego-wall.mjs --no-auth --open
+```
+
+---
+
+## 2. Connect via MCP (Claude Desktop / Cursor / Antigravity / Windsurf)
+
+```json
+{
+  "mcpServers": {
+    "ego-wall": {
+      "command": "node",
+      "args": ["/abs/path/to/ego-wall/bin/ego-wall.mjs", "mcp", "--url", "http://127.0.0.1:8787"],
+      "env": {
+        "EGO_WALL_TOKEN": "<TOKEN_FROM_.token>"
+      }
+    }
+  }
+}
+```
+
+MCP Tools:
+- `ego_list_spaces()` — list active TaskSpaces, tabs, URLs, titles, handoff status
+- `ego_create_space({ name?, url? })` — open a new isolated TaskSpace (appears live on Screen Wall)
+- `ego_navigate({ spaceId, url, label? })` — navigate tab
+- `ego_snapshot({ spaceId, label?, scope? })` — semantic DOM accessibility tree with `@ref` selectors (preferred over screenshots)
+- `ego_screenshot({ spaceId, label?, quality? })` — returns MCP image block
+- `ego_act({ spaceId, action, label?, selector?, value?, text?, key?, x?, y?, dx?, dy?, expression? })` — actions: `click`, `fill`, `type`, `press`, `wheel`, `eval`, `waitForSelector`, `back`, `forward`, `reload`
+- `ego_handoff_to_human({ spaceId, reason, timeoutMs? })` — highlights card on Screen Wall + desktop notification; blocks until human clicks **Resume AI**
+- `ego_close_space({ spaceId })` — close and clean up TaskSpace
+
+---
+
+## 3. Connect via REST API v1 (HTTP + Bearer Token)
+
+Base URL: `http://127.0.0.1:8787` (or `http://<LINUX_IP>:8787`)
+Auth header: `Authorization: Bearer <TOKEN>`
+OpenAPI 3.1 schema: `GET /api/v1/openapi.json`
+
+| Method | Path | Body / Notes |
+| :--- | :--- | :--- |
+| `GET` | `/api/v1/health` | `{ ok, workerConnected, activeSpaces, fps, viewers }` |
+| `GET` | `/api/v1/spaces` | `{ ok, spaces: [{ spaceId, name, label, title, url, viewport, tabs, handoff }] }` |
+| `POST` | `/api/v1/spaces` | `{ "name": "task", "url": "https://example.com" }` |
+| `DELETE` | `/api/v1/spaces/:id` | Closes the TaskSpace |
+| `POST` | `/api/v1/spaces/:id/tabs` | `{ "url": "https://..." }` |
+| `POST` | `/api/v1/spaces/:id/navigate` | `{ "url": "https://...", "label": "p1" }` |
+| `POST` | `/api/v1/spaces/:id/snapshot` | `{ "scope": "only_within_viewport" \| "full_page" \| "subtree", "label": "p1" }` |
+| `POST` | `/api/v1/spaces/:id/screenshot` | `{ "format": "jpeg" \| "png", "quality": 82, "label": "p1" }` |
+| `POST` | `/api/v1/spaces/:id/act` | `{ "action": "click" \| "fill" \| "type" \| "press" \| "wheel" \| "eval" \| "waitForSelector" \| "back" \| "forward" \| "reload", ... }` |
+| `POST` | `/api/v1/spaces/:id/handoff` | `{ "reason": "Please scan QR code", "wait": true, "timeoutMs": 180000 }` |
+| `POST` | `/api/v1/spaces/:id/resume` | Ends handoff and resumes waiting AI request |
+| `GET` | `/api/v1/logs` | Recent 100 AI & human actions |
+
+---
+
+## 4. Recommended Agent Best Practices
+1. Always prefer `snapshot` + semantic selectors (`@12`, `text=...`, `loc=role:button[name='...']`) over coordinate clicks.
+2. When encountering login walls, 2FA, QR codes, CAPTCHAs, or payment confirmations, **never attempt to bypass them** — call `handoff` (`wait: true`) with a clear `reason` so the user takes over directly on the Screen Wall and clicks **Resume AI**.
+3. Close temporary TaskSpaces (`DELETE /api/v1/spaces/:id` or `ego_close_space`) when done unless the user asked to keep them visible on the wall.

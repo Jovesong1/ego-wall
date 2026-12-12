@@ -802,9 +802,15 @@ export function startServer() {
   }
 
   const INDEX_PATH = path.join(__dirname, "public", "index.html");
+  const LLMS_PATH = path.join(__dirname, "llms.txt");
 
   const server = http.createServer(async (req, res) => {
     const urlObj = new URL(req.url, `http://${req.headers.host || "localhost"}`);
+
+    if (req.method === "GET" && urlObj.pathname === "/llms.txt" && fs.existsSync(LLMS_PATH)) {
+      res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+      return res.end(fs.readFileSync(LLMS_PATH, "utf8"));
+    }
 
     if (req.method === "OPTIONS" && urlObj.pathname.startsWith("/api/")) {
       return handleApiV1(req, res, urlObj);
