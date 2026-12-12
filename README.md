@@ -6,6 +6,19 @@
 
 ---
 
+## Screenshots
+
+### Multi-Screen Wall (Multi-Tab Per Space)
+![ego-wall Multi-Screen Wall](./docs/screenshots/ego-wall-1-wall.png)
+
+### Focus Mode + Human-in-the-Loop (HITL) Takeover + Live Activity Feed
+![ego-wall Focus Mode and HITL](./docs/screenshots/ego-wall-2-focus.png)
+
+### Built-in REST API v1 & MCP Console
+![ego-wall API Console](./docs/screenshots/ego-wall-3-api.png)
+
+---
+
 ## The Problem `ego-wall` Solves
 
 [`ego(lite)`](https://github.com/citrolabs/ego-lite) is a Chromium-based browser built for AI agents to reuse your real logged-in sessions (cookies, profiles, auth states) in isolated **TaskSpaces**. However:

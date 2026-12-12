@@ -6,6 +6,19 @@
 
 ---
 
+## 效果预览
+
+### 多路实时屏幕墙（支持每卡片多标签切换）
+![ego-wall 多路屏幕墙](./docs/screenshots/ego-wall-1-wall.png)
+
+### 聚焦模式 + AI 人工接管（HITL）提醒 + 实时活动流
+![ego-wall 聚焦与人工接管](./docs/screenshots/ego-wall-2-focus.png)
+
+### 内置 AI 控制平面（REST API v1 & MCP 接入页）
+![ego-wall API 控制台](./docs/screenshots/ego-wall-3-api.png)
+
+---
+
 ## 为什么做 `ego-wall`？
 
 [`ego(lite)`](https://github.com/citrolabs/ego-lite) 是一款专为 AI Agent 打造的浏览器，能让 AI 在隔离的 **TaskSpace** 中直接复用你真实的登录态（Cookie、会话、插件）。但在实际使用中存在一个核心痛点：
